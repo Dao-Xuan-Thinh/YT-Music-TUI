@@ -204,70 +204,80 @@ else:
     _EG_COOKIES = 'e.g. ~/cookies.txt'
     _EG_FOLDER  = 'e.g. ~/Music'
 
-# Full key reference (shown by the ? screen — the only "help" in the UI).
-# Grouped so the help screen can render sections. Sections that only apply on a
-# particular screen say so in their title — the old flat list mixed them in with
-# the global keys, which is half of why it was hard to read.
+# Every key the app knows, for the ? screen. One row per key — pairs like
+# "n / b" used to share a row, which made a search for either one miss. Each
+# row is (key, what it does, action): `action` names the App action Enter
+# runs from the help screen; None for keys that only mean something in a
+# particular place (a row, a dialog, the map), which the help can't run.
 KEYS_HELP = [
     ('Playback', [
-        ('Space',    'Pause / resume'),
-        ('n / b',    'Next / previous track (b restarts the song first when mid-play)'),
-        ('← / →',    'Seek -10s / +10s'),
-        ('+ / -',    'Volume up / down (= works as +)'),
-        ('x',        'Stop playback'),
-        ('r',        'Cycle repeat: off / one / all'),
-        ('z',        'Shuffle the queue'),
-        ('R',        'Radio — endless mix from the current track'),
+        ('space',   'Pause / resume',                                'toggle_pause'),
+        ('n',       'Next track',                                    'next_track'),
+        ('b',       'Previous track (mid-song: back to its start)',  'prev_track'),
+        ('→',       'Seek forward 10 s',                             'seek_fwd'),
+        ('←',       'Seek back 10 s',                                'seek_back'),
+        ('+',       'Volume up (= works too)',                       'vol_up'),
+        ('-',       'Volume down',                                   'vol_down'),
+        ('x',       'Stop',                                          'stop'),
+        ('r',       'Repeat: off → one → all',                       'cycle_repeat'),
+        ('z',       'Shuffle the queue',                             'shuffle'),
+        ('R',       'Radio: a mix that starts from this track',      'radio'),
     ]),
-    ('Queue', [
-        ('Enter',    'Play the highlighted track (loads the whole list as the queue)'),
-        ('p',        'Play the highlighted track next'),
-        ('a',        'Add the highlighted track to the queue'),
-        ('Q',        'Switch between the Library and Queue views'),
-        ('K / J',    'Move the highlighted queue track up / down'),
-        ('Shift+↑/↓', 'Same as K / J'),
+    ('The list and the queue', [
+        ('enter',   'Play the highlighted track (the list becomes the queue)', None),
+        ('p',       'Play the highlighted track next',               'play_next'),
+        ('a',       'Add the highlighted track to the queue',        'add_queue'),
+        ('Q',       'Switch between the library and the queue',      'toggle_view'),
+        ('K',       'Move the highlighted queue track up (shift+↑)', 'move_track_up'),
+        ('J',       'Move the highlighted queue track down (shift+↓)', 'move_track_down'),
+        ('l',       'Like / unlike',                                 'like'),
+        ('w',       'Save the list as a playlist',                   'save_playlist'),
+        ('f',       'Filter the list (esc clears it)',               'filter'),
     ]),
-    ('Library', [
-        ('l',        'Like / unlike the current track'),
-        ('w',        'Save the current list as a playlist'),
-        ('A',        'Artist page (for the search box, or the current track)'),
-        ('L',        'Lyrics for the current track'),
+    ('Find music', [
+        ('/',       'Search, or paste a URL or playlist link',       'focus_search'),
+        ('t',       'Search source: YT Music → YouTube → both',      'cycle_source'),
+        ('o',       'Online / offline (local folder) mode',          'toggle_mode'),
+        ('A',       'Artist page',                                   'artist'),
+        ('L',       'Lyrics',                                        'lyrics'),
     ]),
-    ('Search & browse', [
-        ('/',        'Search, or paste a URL / playlist link'),
-        ('f',        'Filter the loaded list'),
-        ('Esc',      'Clear the filter'),
-        ('t',        'Cycle the search source (YT Music / YouTube / both)'),
-        ('o',        'Toggle online / offline mode'),
-    ]),
-    ('Screens', [
-        ('h',        'Home screen'),
-        ('Ctrl+p',   'Command palette: every action by name'),
-        ('s',        'Listen-stats sync settings (GitHub token + device name)'),
-        ('g',        'YouTube account / sign in (unlocks the For You feed)'),
-        ('c / C',    'Theme picker / cycle to the next theme'),
-        ('u',        'Check for updates and update the app'),
-        ('V',        "Changelog — what's new"),
-        ('?',        'This help'),
-        ('q',        'Quit (when playing: save the session, or just quit; Esc stays)'),
+    ('App', [
+        ('h',       'Home screen',                                   'home'),
+        ('ctrl+p',  'Command palette: every action by name',         'command_palette'),
+        ('?',       'This list',                                     None),
+        ('g',       'YouTube account / sign in',                     'account'),
+        ('s',       'Listen-stats sync (GitHub token, device name)', 'settings'),
+        ('c',       'Theme picker',                                  'theme_picker'),
+        ('C',       'Next theme',                                    'cycle_theme'),
+        ('u',       'Update the app / switch branch',                'update'),
+        ('V',       "Changelog: what's new",                         'changelog'),
+        ('q',       'Quit (when playing: save the session or not)',  'quit'),
     ]),
     ('On the home screen', [
-        ('← / →',    'Previous / next tab'),
-        ('Enter',    'Open, play or resume the highlighted entry'),
-        ('d',        'Delete it — unlike, unpin, or drop a playlist or session'),
-        ('r',        'Rename the highlighted playlist'),
-        ('Esc  /',   'Leave home for search & browse'),
+        ('←',       'Previous tab',                                  None),
+        ('→',       'Next tab',                                      None),
+        ('enter',   'Open, play or resume the highlighted entry',    None),
+        ('d',       'Delete the entry (unlike, unpin, drop a playlist or session)', None),
+        ('r',       'Rename the highlighted playlist',               None),
+        ('esc',     'Leave home for search and browse (/ too)',      None),
     ]),
-    ('In the lyrics view (L)', [
-        ('t',        'Toggle the translation'),
-        ('g',        'Change the translation language'),
-        ('Esc q L',  'Close'),
+    ('In the lyrics view', [
+        ('t',       'Show / hide the translation',                   None),
+        ('g',       'Change the translation language',               None),
+        ('esc',     'Close (q and L too)',                           None),
     ]),
     ('In any dialog', [
-        ('Esc',      'Close / cancel'),
-        ('y / n',    'Answer a yes-no confirmation'),
+        ('esc',     'Close / cancel',                                None),
+        ('y',       'Yes',                                           None),
+        ('n',       'No',                                            None),
     ]),
 ]
+
+# What a search for a word finds besides the key itself ("left" finds ←).
+_KEY_WORDS = {
+    '←': 'left arrow', '→': 'right arrow', '+': 'plus equals =', '-': 'minus', '/': 'slash', '?': 'question help',
+    'esc': 'escape', 'enter': 'return',
+}
 
 
 def _track_key(t):
@@ -498,48 +508,202 @@ class ThemePickerScreen(ModalScreen):
 # ── Keybindings help screen ─────────────────────────────────────────────────────
 
 class KeybindingsScreen(ModalScreen):
-    """Read-only list of every key binding."""
+    """Every key, searchable. Typing filters (a single character looks for
+    that key, longer text for keys and descriptions); ↑↓ move, Enter runs
+    the highlighted shortcut, Esc clears the search and then closes.
+
+    Dismisses with the action to run (or None); the App runs it once the
+    screen is gone, so it acts on the listening view and not on this list."""
+
     BINDINGS = [
-        Binding('escape', 'dismiss_modal', 'Close'),
-        Binding('question_mark', 'dismiss_modal', 'Close'),
-        Binding('q', 'dismiss_modal', 'Close'),
+        Binding('escape', 'back', 'Back', priority=True),
+        Binding('up', 'move(-1)', 'Up', priority=True),
+        Binding('down', 'move(1)', 'Down', priority=True),
+        Binding('pageup', 'move(-10)', 'Page up', priority=True),
+        Binding('pagedown', 'move(10)', 'Page down', priority=True),
     ]
 
-    def action_dismiss_modal(self) -> None:
-        self.dismiss(None)
-
-    # Height is a percentage, not a fixed 28 rows: the old box clipped its last
-    # entries with no scrollbar and no hint that anything was below, which read as
-    # "keys are missing from the help".
     CSS = """
     KeybindingsScreen { align: center middle; }
-    #keys-box {
-        width: 78; height: 88%;
-        border: round $accent; padding: 1 2; background: $surface;
-    }
-    #keys-title { text-style: bold; }
-    #keys-scroll { height: 1fr; scrollbar-size-vertical: 1; }
-    #keys-hint { color: $accent; }
+    #keys-box { width: 92; max-width: 96%; height: 90%;
+                border: round $accent; padding: 1 2; background: $surface; }
+    #keys-search { border: none; height: 1; padding: 0 1; background: $boost; }
+    #keys-hint { color: $text-muted; }
+    #keys-head { height: 1; margin-bottom: 1; }
+    #keys-title { width: 1fr; text-style: bold; color: $accent; }
+    #keys-count { width: auto; color: $text-muted; }
+    #keys-search { margin-bottom: 1; }
+    #keys-table { height: 1fr; scrollbar-size-vertical: 1;
+                  overflow-x: hidden; }
+    #keys-table > .datatable--cursor { background: $accent 30%; }
+    #keys-hint { height: 1; margin-top: 1; }
     """
+
+    KEY_W = 10
+
+    def __init__(self, can_run=None):
+        super().__init__()
+        # can_run(action) -> bool: whether the App would run it right now.
+        self._can_run = can_run or (lambda action: True)
+        self._rows = []         # per table row: (kind, action) — 'head' / 'key'
+        self._total = sum(len(keys) for _s, keys in KEYS_HELP)
 
     def compose(self) -> ComposeResult:
         with Vertical(id='keys-box'):
-            yield Label('Keyboard shortcuts', id='keys-title')
-            with VerticalScroll(id='keys-scroll'):
-                yield Static(self._keys_markup())
-            yield Label('↑ ↓ PgUp PgDn scroll   ·   Esc / q / ? close', id='keys-hint')
+            with Horizontal(id='keys-head'):
+                yield Static('KEYS', id='keys-title')
+                yield Static('', id='keys-count', markup=False)
+            yield Input(placeholder='Search: a key (L) or a word (lyrics, queue, seek)…',
+                        id='keys-search')
+            yield DataTable(id='keys-table', cursor_type='row', show_header=False,
+                            cursor_foreground_priority='renderable')
+            yield Static('', id='keys-hint', markup=False)
 
-    # NOT named _render — that shadows a Textual internal and crashes the widget
-    # with a null visual (see CLAUDE.md).
-    def _keys_markup(self) -> str:
-        lines = []
+    def on_mount(self) -> None:
+        tbl = self.query_one('#keys-table', DataTable)
+        tbl.add_column('key', width=self.KEY_W)
+        tbl.add_column('does', width=60)
+        tbl.add_column('run', width=4)
+        self._fill('')
+        self.query_one('#keys-search', Input).focus()
+        self.call_after_refresh(self._fit)
+
+    def on_resize(self, event) -> None:
+        self.call_after_refresh(self._fit)
+
+    def _fit(self) -> None:
+        """The description column takes whatever the key and ↵ columns leave."""
+        tbl = self.query_one('#keys-table', DataTable)
+        width = tbl.size.width
+        if width <= 0:
+            return
+        col = list(tbl.columns.values())[1]
+        want = max(20, width - self.KEY_W - 4 - 6 - 1)
+        if col.width != want:
+            col.width = want
+            tbl.refresh()
+
+    # ── Filtering ──────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _matches(query, section, key, does):
+        if not query:
+            return True
+        if len(query) == 1:
+            # One character is a key, not a word: "l" would match half the
+            # descriptions. Case-insensitive here; the exact case wins the
+            # cursor (L is lyrics, l is like).
+            return key.lower() == query.lower()
+        hay = ' '.join((key, _KEY_WORDS.get(key, ''), does, section)).lower()
+        return all(word in hay for word in query.lower().split())
+
+    def _fill(self, query) -> None:
+        tbl = self.query_one('#keys-table', DataTable)
+        tbl.clear()
+        self._rows = []
+        accent = self.app._accent() if hasattr(self.app, '_accent') else 'cyan'
+        first_exact = first_key = None
+        shown = 0
         for section, keys in KEYS_HELP:
-            if lines:
-                lines.append('')
-            lines.append(f'[bold $accent]{section}[/]')
-            for key, desc in keys:
-                lines.append(f'  [bold]{key:<11}[/] {desc}')
-        return '\n'.join(lines)
+            hits = [k for k in keys if self._matches(query, section, *k[:2])]
+            if not hits:
+                continue
+            if self._rows:
+                tbl.add_row(Text(''), Text(''), Text(''))
+                self._rows.append(('gap', None))
+            tbl.add_row(Text(''), Text(section.upper(), style=f'bold {accent}'), Text(''))
+            self._rows.append(('head', None))
+            for key, does, action in hits:
+                runnable = action is not None and self._can_run(action)
+                if first_key is None:
+                    first_key = len(self._rows)
+                if first_exact is None and len(query) == 1 and key == query:
+                    first_exact = len(self._rows)
+                tbl.add_row(
+                    Text(f' {key} ', style=f'bold {accent}'),
+                    Text(does, style='' if runnable or action is None else 'dim'),
+                    Text('↵' if runnable else '', style='dim'))
+                self._rows.append(('key', action if runnable else None))
+                shown += 1
+        if shown == 0:
+            tbl.add_row(Text(''), Text('No key matches that.', style='dim'), Text(''))
+            self._rows.append(('gap', None))
+        target = first_exact if first_exact is not None else first_key
+        if target is not None:
+            tbl.move_cursor(row=target, scroll=False)
+            tbl.scroll_to(y=0, animate=False) if target < 4 else None
+        self.query_one('#keys-count', Static).update(
+            f'{shown} of {self._total}' if query else f'{self._total} keys')
+        self._hint()
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id != 'keys-search':
+            return
+        if event.value == '?':
+            # ? opened this list, so ? on an empty search closes it. It has
+            # to be caught here: a focused Input takes every printable key
+            # before any binding sees it, priority or not. (Searching "help"
+            # still finds the ? row.)
+            self.dismiss(None)
+            return
+        self._fill(event.value.strip())
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        self._run_current()
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        event.stop()    # the App's own handler would treat it as a track
+        self._run_current()
+
+    def on_data_table_row_highlighted(self, event) -> None:
+        event.stop()
+        self._hint()
+
+    # ── Moving and running ─────────────────────────────────────────────────
+
+    def _current(self):
+        tbl = self.query_one('#keys-table', DataTable)
+        row = tbl.cursor_row
+        return self._rows[row] if 0 <= row < len(self._rows) else (None, None)
+
+    def _hint(self) -> None:
+        kind, action = self._current()
+        run = 'enter runs it · ' if action else ''
+        try:
+            self.query_one('#keys-hint', Static).update(
+                f'type to search · ↑↓ move · {run}esc clears, then closes')
+        except NoMatches:
+            pass
+
+    def action_move(self, step: int) -> None:
+        """Move to the next key row, stepping over headers and gaps."""
+        tbl = self.query_one('#keys-table', DataTable)
+        keys = [i for i, (kind, _a) in enumerate(self._rows) if kind == 'key']
+        if not keys:
+            return
+        row = tbl.cursor_row
+        if step > 0:
+            ahead = [i for i in keys if i > row]
+            target = ahead[min(step, len(ahead)) - 1] if ahead else keys[-1]
+        else:
+            behind = [i for i in keys if i < row]
+            target = behind[-min(-step, len(behind))] if behind else keys[0]
+        if target == keys[0]:
+            tbl.scroll_to(y=0, animate=False)   # keep the first header in view
+        tbl.move_cursor(row=target)
+
+    def _run_current(self) -> None:
+        _kind, action = self._current()
+        if action:
+            self.dismiss(action)
+
+    def action_back(self) -> None:
+        box = self.query_one('#keys-search', Input)
+        if box.value:
+            box.value = ''
+        else:
+            self.dismiss(None)
+
 
 
 # ── Changelog ─────────────────────────────────────────────────────────────────
@@ -547,6 +711,9 @@ class KeybindingsScreen(ModalScreen):
 # runtime `git log`) so it works on non-git installs. The mobile app mirrors
 # this list so the desktop history is viewable there too.
 CHANGELOG = [
+    ('1.10.3', '2026-12-01 21:00', [
+        'The key list (?) is searchable: type a key (L) or a word (lyrics, seek, queue). One key per row under clear sections, ↑↓ to move, Enter runs the highlighted shortcut, Esc clears the search and then closes',
+    ]),
     ('1.10.2', '2026-12-01 12:00', [
         'Autoplay works again with a personal mpv.conf that sets keep-open (common with uosc): the player now overrides keep-open, looping and resume-from-last-position, which made it stop at the end of every track',
         'Tracks play again: YouTube now refuses a fresh audio link for its first few seconds, so the player got turned away and every pick skipped. The app now fetches the link itself and waits until it works — picking a song takes a few seconds longer, auto-advance stays gapless',
@@ -4078,7 +4245,10 @@ class YTMApp(App):
         threading.Thread(target=_run, daemon=True).start()
 
     def action_show_keys(self) -> None:
-        self.push_screen(KeybindingsScreen())
+        def _run(action):
+            if action:
+                self.call_after_refresh(self.run_action, action)
+        self.push_screen(KeybindingsScreen(), _run)
 
     def action_changelog(self) -> None:
         self.push_screen(ChangelogScreen())

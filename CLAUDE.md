@@ -323,6 +323,23 @@ doesn't parse as "no file" and start from defaults, so a write cut short by a
 kill turned into an empty library on the next launch — and the first save
 after that made it permanent.
 
+### The key list (`?`) and keys a text box swallows
+
+`KEYS_HELP` is one row per key — `(key, what it does, action)` — grouped in
+sections; `action` is the App action Enter runs from `KeybindingsScreen`, None
+for keys that only mean something in one place (a row, the home screen, a
+dialog). Typing filters it: one character matches keys only
+(case-insensitive, the exact case gets the cursor, so L lands on lyrics),
+longer text matches keys, `_KEY_WORDS` aliases ("left" → ←) and descriptions.
+The screen dismisses with the action and the App runs it afterwards, so it
+acts on the main view and not on the list.
+
+A focused `Input` takes every printable key before any binding sees it —
+priority bindings included (Textual's `check_consume_key`). A `?` binding on
+the screen never fired; `?` on an empty search is caught in
+`on_input_changed` instead. Same trap for any letter binding on a screen whose
+focus sits in an Input.
+
 ### Textual Tab Key
 
 Textual reserves the Tab key for focus cycling. Source-cycle binding uses `t` instead.
