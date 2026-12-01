@@ -20,6 +20,7 @@ bootstrap.ensure()
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.binding import Binding
+from textual.command import DiscoveryHit, Hit, Provider
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.coordinate import Coordinate
 from textual.css.query import NoMatches
@@ -241,6 +242,7 @@ KEYS_HELP = [
     ]),
     ('Screens', [
         ('h',        'Home screen'),
+        ('Ctrl+p',   'Command palette: every action by name'),
         ('s',        'Listen-stats sync settings (GitHub token + device name)'),
         ('g',        'YouTube account / sign in (unlocks the For You feed)'),
         ('c / C',    'Theme picker / cycle to the next theme'),
@@ -545,6 +547,13 @@ class KeybindingsScreen(ModalScreen):
 # runtime `git log`) so it works on non-git installs. The mobile app mirrors
 # this list so the desktop history is viewable there too.
 CHANGELOG = [
+    ('1.10.2', '2026-12-01 12:00', [
+        'Autoplay works again with a personal mpv.conf that sets keep-open (common with uosc): the player now overrides keep-open, looping and resume-from-last-position, which made it stop at the end of every track',
+        'Tracks play again: YouTube now refuses a fresh audio link for its first few seconds, so the player got turned away and every pick skipped. The app now fetches the link itself and waits until it works — picking a song takes a few seconds longer, auto-advance stays gapless',
+        'A track YouTube won\'t serve in your region (some YouTube Music audio tracks are licensed country by country) now plays another upload of the same song — the artist\'s own video, never a cover, loop or remix — and says so, instead of skipping',
+        'Columns now fit the window, so a narrow terminal no longer turns the list into a sideways scroller that swallowed the ← → seek keys',
+        'The command palette (ctrl+p) lists the app\'s own actions with their keys, instead of Textual\'s defaults',
+    ]),
     ('1.10.1', '2026-11-15 12:00', [
         'A track whose title holds square brackets no longer crashes the app ("[/x]") or loses the bracketed part ("song [lyrics]") — titles are shown as written everywhere',
         'Volume no longer jumps back to 100% when the audio engine reconnects',
@@ -1934,6 +1943,65 @@ class HomeScreen(Screen):
         self.app.action_quit()
 
 
+# Everything the command palette (ctrl+p) offers: (name, key, action).
+PALETTE = [
+    ('Search or paste a URL',            '/',     'focus_search'),
+    ('Filter the loaded list',           'f',     'filter'),
+    ('Home screen',                      'h',     'home'),
+    ('Pause / resume',                   'space', 'toggle_pause'),
+    ('Next track',                       'n',     'next_track'),
+    ('Previous track',                   'b',     'prev_track'),
+    ('Stop playback',                    'x',     'stop'),
+    ('Seek back 10s',                    '←',     'seek_back'),
+    ('Seek forward 10s',                 '→',     'seek_fwd'),
+    ('Volume up',                        '+',     'vol_up'),
+    ('Volume down',                      '-',     'vol_down'),
+    ('Shuffle the queue',                'z',     'shuffle'),
+    ('Repeat: off / one / all',          'r',     'cycle_repeat'),
+    ('Radio from this track',            'R',     'radio'),
+    ('Play highlighted track next',      'p',     'play_next'),
+    ('Add highlighted track to queue',   'a',     'add_queue'),
+    ('Queue / list view',                'Q',     'toggle_view'),
+    ('Like / unlike',                    'l',     'like'),
+    ('Lyrics',                           'L',     'lyrics'),
+    ('Artist page',                      'A',     'artist'),
+    ('Save list as a playlist',          'w',     'save_playlist'),
+    ('Search source: YT Music / YouTube / both', 't', 'cycle_source'),
+    ('Online / offline mode',            'o',     'toggle_mode'),
+    ('Theme picker',                     'c',     'theme_picker'),
+    ('Next theme',                       'C',     'cycle_theme'),
+    ('Account / sign in',                'g',     'account'),
+    ('Stats sync settings',              's',     'settings'),
+    ('Check for updates',                'u',     'update'),
+    ('Changelog',                        'V',     'changelog'),
+    ('Keyboard shortcuts',               '?',     'show_keys'),
+    ('Quit',                             'q',     'quit'),
+]
+
+
+class AppCommands(Provider):
+    """Command palette source: the app's own actions, nothing else."""
+
+    def _hits(self):
+        app = self.app
+        for name, key, action in PALETTE:
+            if app.check_action(action, ()) is False:
+                continue        # doesn't apply on this screen
+            yield name, key, (lambda a=action: app.run_action(a))
+
+    async def discover(self):
+        for name, key, run in self._hits():
+            yield DiscoveryHit(name, run, help=f'key: {key}')
+
+    async def search(self, query: str):
+        matcher = self.matcher(query)
+        for name, key, run in self._hits():
+            score = matcher.match(name)
+            if score > 0:
+                yield Hit(score, matcher.highlight(name), run,
+                          help=f'key: {key}')
+
+
 # ── Main App ──────────────────────────────────────────────────────────────────
 
 class YTMApp(App):
@@ -1953,7 +2021,7 @@ class YTMApp(App):
     #filter-input { width: 1fr; }
 
     #main-row { height: 1fr; }
-    #results-table { width: 1fr; height: 1fr; border: none; }
+    #results-table { width: 1fr; height: 1fr; border: none; overflow-x: hidden; }
 
     /* Cover art, right of the results. Hidden by default: _sync_art_panel
        shows it (and sets its width) only when the terminal is wide enough.
@@ -1982,6 +2050,10 @@ class YTMApp(App):
     #footer-left { width: 1fr; color: $text-muted; }
     #footer-right { width: auto; color: $accent; text-style: bold; }
     """
+
+    # ctrl+p: every action by name, with its key. The stock palette listed
+    # Textual's own commands, including a Quit that skipped ours.
+    COMMANDS = {AppCommands}
 
     BINDINGS = [
         Binding('slash', 'focus_search', 'Search', show=False),
@@ -2095,6 +2167,12 @@ class YTMApp(App):
         self._loading_since = None       # monotonic ts while awaiting playback (load watchdog)
         self._play_timer = None          # debounce timer for rapid selections (misclicks)
         self._premium_retry_id = None    # track id already retried with account cookies
+        # Tracks YouTube refuses to serve here (region-licensed audio) mapped
+        # to another upload of the same song that does play. Session only, and
+        # only the URL is swapped: id, title, cover, likes and stats stay the
+        # original track's. _alt_tried keeps the lookup to one per track.
+        self._alt_for = {}
+        self._alt_tried = set()
         # Cover-art panel state (see _sync_art_panel): last drawn
         # (track, cols, rows), and the track ids with a download in flight.
         self._art_sig = None
@@ -2173,11 +2251,8 @@ class YTMApp(App):
             self.theme = self._config.theme
         except Exception:
             pass
-        tbl = self.query_one('#results-table', DataTable)
-        tbl.add_column('#',        width=4)
-        tbl.add_column('Title',    width=45)
-        tbl.add_column('Artist',   width=25)
-        tbl.add_column('Duration', width=8)
+        self._col_sig = None      # (title, artist) widths in use
+        self._add_columns(self.query_one('#results-table', DataTable), 45, 25)
         self.set_interval(1.0, self._poll_player)
         self.set_interval(60.0, self._stats_flush)
         self.set_interval(600.0, self._stats_sync_maybe)
@@ -2823,12 +2898,30 @@ class YTMApp(App):
         # download is driven by playback, not by the panel.
         if self._mediakeys is not None and not artwork.cached(track):
             self._fetch_art(track)
-        url = direct_url or track['url']
+        alt = self._alt_for.get(track.get('id'))
+        url = direct_url or (alt['url'] if alt else track['url'])
+        gen = self._prefetch_gen
+        cookies = self._config.valid_cookies()
 
         def _run():
+            play_url = url
+            if not direct_url and url.startswith('http'):
+                # Resolve here instead of letting mpv's ytdl_hook do it: the
+                # hook hands over a URL YouTube refuses for its first ~5 s
+                # (see youtube.resolve_stream). If our own extraction fails,
+                # mpv still gets the page URL, fails the same way, and the
+                # retry chain in _on_track_end takes over.
+                res = youtube.resolve_stream(url, cookies_file=cookies)
+                if res is not None:
+                    play_url = res[1]
+                if gen != self._prefetch_gen:
+                    return      # another track was picked while we resolved
             try:
-                self._player.play(url, start=start)
-                self.call_from_thread(self._set_status, 'Playing')
+                self._player.play(play_url, start=start)
+                self.call_from_thread(self._set_status, (
+                    f'Playing — "{track.get("title")}" isn\'t available in your '
+                    f'region, so this is {alt.get("uploader") or "another"}\'s upload'
+                    if alt and not direct_url else 'Playing'))
             except Exception as exc:
                 self.call_from_thread(self._set_status, f'Playback error: {exc}')
 
@@ -2855,13 +2948,16 @@ class YTMApp(App):
         url = track.get('url') or ''
         if not url.startswith('http'):
             return          # offline/local file — nothing to pre-resolve
+        alt = self._alt_for.get(track.get('id'))
         if track.get('_direct_url') and \
                 time.monotonic() - track.get('_direct_ts', 0) < 1500:
             return          # already prefetched and still fresh
+        cookies = self._config.valid_cookies()
         gen = self._prefetch_gen
 
         def _run():
-            res = youtube.resolve_stream(track.get('id') or url)
+            res = youtube.resolve_stream((alt or track).get('url') or url,
+                                         cookies_file=cookies)
             # Drop the result if the queue was replaced while we resolved (the
             # dict we'd write to is orphaned anyway — this just avoids noise).
             if res is None or gen != self._prefetch_gen:
@@ -2885,6 +2981,10 @@ class YTMApp(App):
             # A track that never starts may be Music-Premium-gated (anonymous
             # extraction rejected). If signed in, retry it once with account cookies.
             if self._maybe_premium_retry():
+                return
+            # Still nothing: YouTube may refuse this upload outright here
+            # (region-licensed audio track) — look for another one that plays.
+            if self._maybe_alt_retry():
                 return
             self._consec_fail = getattr(self, '_consec_fail', 0) + 1
         else:
@@ -2940,8 +3040,52 @@ class YTMApp(App):
             else:
                 self.call_from_thread(
                     self._set_status,
-                    f'Couldn\'t play "{track["title"]}" even signed in — skipping.')
-                self._on_track_end()   # retry id is set → falls through to advance
+                    f'Couldn\'t play "{track["title"]}" even signed in.')
+                self._on_track_end()   # retry id is set → falls through
+
+        threading.Thread(target=_run, daemon=True).start()
+        return True
+
+    def _maybe_alt_retry(self) -> bool:
+        """A track that never started: if YouTube refuses it outright (status
+        not OK — e.g. a YouTube Music audio track not licensed in this
+        country), find another upload of the same song and play that in its
+        place. One lookup per track; returns True when one was started, so the
+        caller must not advance. Network work runs on a daemon thread."""
+        if not (0 <= self._queue_idx < len(self._queue)):
+            return False
+        track = self._queue[self._queue_idx]
+        vid = track.get('id')
+        url = track.get('url') or ''
+        if not vid or vid in self._alt_tried or not url.startswith('http'):
+            return False
+        self._alt_tried.add(vid)
+        idx = self._queue_idx
+        title = track.get('title') or 'track'
+        self.call_from_thread(self._set_status,
+                              f'"{title}" won\'t load — looking for another upload…')
+
+        def _run():
+            if youtube.playable(vid) is not False:
+                # YouTube serves it (or couldn't be asked): the failure was
+                # something else, so carry on as before.
+                self._on_track_end()
+                return
+            alt = youtube.find_alternative(track)
+            if alt is None:
+                self.call_from_thread(
+                    self._set_status,
+                    f'"{title}" isn\'t available in your region, and no other '
+                    'upload of it was found — skipping.')
+                self._on_track_end()
+                return
+            self._alt_for[vid] = alt
+
+            def _go():
+                if (0 <= idx < len(self._queue)
+                        and self._queue[idx].get('id') == vid):
+                    self._play_queue_item(idx)
+            self.call_from_thread(_go)
 
         threading.Thread(target=_run, daemon=True).start()
         return True
@@ -3053,6 +3197,7 @@ class YTMApp(App):
         self._sync_animation()
         # Keep the cover panel on the current track (no-op unless something moved).
         self._sync_art_panel()
+        self._fit_columns()         # no-op unless the table changed width
         # Only redraw the player bar when something visible actually changed.
         # While paused or idle the position is frozen, so this skips the redraw
         # (and the repaint) entirely — no work happens on most ticks.
@@ -3099,6 +3244,38 @@ class YTMApp(App):
     # ── Cover art panel ─────────────────────────────────────────────────────
     def on_resize(self, event) -> None:
         self._sync_art_panel()
+        self.call_after_refresh(self._fit_columns)
+
+    # ── Column fitting ─────────────────────────────────────────────────────
+
+    @staticmethod
+    def _add_columns(tbl, title_w, artist_w) -> None:
+        tbl.add_column('#',        width=4)
+        tbl.add_column('Title',    width=title_w)
+        tbl.add_column('Artist',   width=artist_w)
+        tbl.add_column('Time',     width=6)
+
+    def _fit_columns(self) -> None:
+        """Size Title and Artist to the table, so the columns never add up to
+        more than its width. A table wider than its pane scrolls sideways, and
+        a table that can scroll sideways swallows ← and → — which are seek."""
+        try:
+            tbl = self.query_one('#results-table', DataTable)
+        except NoMatches:
+            return
+        width = tbl.size.width
+        if width <= 0:
+            return
+        # 4 + 6 fixed, 2 cells of padding per column, 1 for the scrollbar.
+        room = max(12, width - 10 - 8 - 1)
+        title_w = max(8, int(room * 0.62))
+        artist_w = max(4, room - title_w)
+        if self._col_sig == (title_w, artist_w):
+            return
+        self._col_sig = (title_w, artist_w)
+        tbl.clear(columns=True)
+        self._add_columns(tbl, title_w, artist_w)
+        self._render_table()
 
     def on_data_table_row_highlighted(self, event) -> None:
         """Track what the cursor sits on, for the lower half of the art panel."""
@@ -3144,12 +3321,14 @@ class YTMApp(App):
                 or (playing is None and cursor is None)):
             if panel.has_class('visible'):
                 panel.remove_class('visible')
+                self.call_after_refresh(self._fit_columns)   # the table widened
             self._art_sig = None
             return
         cols = min(room, ART_MAX_COLS)
         if not panel.has_class('visible'):
             panel.styles.width = cols
             panel.add_class('visible')
+            self.call_after_refresh(self._fit_columns)   # the table narrowed
             return      # geometry lands on the next layout; fill in on the next tick
         panel.styles.width = cols
         img = self.query_one('#art-image', Static)
