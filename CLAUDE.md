@@ -384,6 +384,24 @@ on `Screen.focused` — `:focus-within` did not restyle the label). The App gets
 `ModalScreen` / `.dialog` rules in the App CSS; Input and Button are restyled
 globally to one row with no border.
 
+### The key list (`?`) and keys a text box swallows
+
+`KEYS_HELP` is one row per key — `(key, what it does, action)` — grouped in
+sections; `action` is the App action Enter runs from `KeybindingsScreen`, None
+for keys that only mean something in one place (a row, the map, a dialog).
+Typing filters it: one character matches keys only (case-insensitive, the
+exact case gets the cursor, so L lands on lyrics), longer text matches keys,
+`_KEY_WORDS` aliases ("left" → ←) and descriptions. The screen dismisses with
+the action and the App runs it afterwards, so it acts on the listening view.
+Whether a row is runnable is decided when the list opens (`can_run`): once it
+is on top, `App.check_action` sees the list, not the home map underneath.
+
+A focused `Input` takes every printable key before any binding sees it —
+priority bindings included (Textual's `check_consume_key`). A `?` binding on
+the screen never fired; `?` on an empty search is caught in
+`on_input_changed` instead. Same trap for any letter binding on a screen whose
+focus sits in an Input.
+
 ### Textual Tab Key
 
 Textual reserves the Tab key for focus cycling. Source-cycle binding uses `t` instead.
